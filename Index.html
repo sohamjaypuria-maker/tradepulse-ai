@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TradePulse AI — Institutional Trading News Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans Devanagari', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            bg: '#06090F',
+            card: '#0D131F',
+            border: '#1E293B',
+            accent: '#3B82F6',
+            bull: '#10B981',
+            bear: '#EF4444',
+            warn: '#F59E0B',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #06090F;
+      color: #F1F5F9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes ticker {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .animate-ticker {
+      display: flex;
+      width: max-content;
+      animation: ticker 28s linear infinite;
+    }
+    .animate-ticker:hover {
+      animation-play-state: paused;
+    }
+    .glass {
+      background: rgba(13, 19, 31, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col pb-20 md:pb-8">
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-40 glass border-b border-border">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-extrabold tracking-tight text-white">TradePulse <span class="text-blue-400">AI</span></h1>
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              LIVE
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block" id="subtitleText">Institutional Market News & AI Impact</p>
+        </div>
+      </div>
+
+      <!-- HI | EN Toggle -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center bg-slate-900/90 border border-border rounded-full p-1">
+          <button id="btnEn" onclick="setLang('en')" class="px-3 py-1 rounded-full text-xs font-bold transition-all bg-blue-600 text-white shadow">EN</button>
+          <button id="btnHi" onclick="setLang('hi')" class="px-3 py-1 rounded-full text-xs font-bold transition-all text-slate-400 hover:text-white">हिन्दी</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scrolling Ticker Strip -->
+    <div class="border-t border-border/70 bg-[#080C14] overflow-hidden py-2">
+      <div class="animate-ticker flex items-center gap-6 px-4 text-xs" id="tickerStrip">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 pt-5 flex-1">
+
+    <!-- Desktop Tabs -->
+    <div class="hidden md:flex items-center gap-2 mb-6 border-b border-border pb-3">
+      <button onclick="switchTab('dashboard')" class="tab-btn active-tab px-4 py-2 rounded-lg text-sm font-semibold transition" data-tab="dashboard" id="dTabDashboard">Market Command</button>
+      <button onclick="switchTab('news')" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-400 hover:text-white" data-tab="news" id="dTabNews">AI News Feed</button>
+      <button onclick="switchTab('analyzer')" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-400 hover:text-white" data-tab="analyzer" id="dTabAnalyzer">AI Analyzer</button>
+      <button onclick="switchTab('watchlist')" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-400 hover:text-white" data-tab="watchlist" id="dTabWatchlist">Watchlist & Alerts</button>
+    </div>
+
+    <!-- TAB 1: MARKET COMMAND -->
+    <section id="tab-dashboard" class="space-y-6">
+      <!-- AI Pulse Banner -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-card border border-border rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute -right-10 -top-10 w-44 h-44 bg-blue-500/10 rounded-full blur-2xl pointer-events-none"></div>
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-blue-400" id="pulseLabel">AI Market Pulse</span>
+              <span class="text-[11px] text-slate-400" id="lastUpdated">Simulated Live Ticks</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-white mb-1" id="pulseHeadline">Selective Bullish Momentum in Indian Equities & Crypto</h2>
+            <p class="text-sm text-slate-400" id="pulseDesc">NIFTY 50 and Reliance show steady institutional demand while EUR/USD and GBP/USD remain range-bound ahead of macro commentary.</p>
+          </div>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">NIFTY 50: +0.64%</span>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">BTC/USD: +1.85%</span>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/20">Forex: Neutral</span>
+          </div>
+        </div>
+
+        <!-- Fear & Greed Gauge Card -->
+        <div class="bg-card border border-border rounded-2xl p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400" id="fgTitle">AI Sentiment Index</span>
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400" id="fgStatus">GREED</span>
+          </div>
+          <div class="my-3 flex items-end gap-3">
+            <span class="text-4xl font-extrabold text-white">68</span>
+            <span class="text-xs text-slate-400 mb-1.5">/ 100</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-red-500 via-amber-400 to-emerald-400 rounded-full" style="width: 68%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-500 mt-1.5">
+            <span id="fgFear">Fear</span>
+            <span id="fgNeutral">Neutral</span>
+            <span id="fgGreed">Greed</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8 Instruments Grid -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-white" id="instrumentsTitle">Live Tracked Instruments (8)</h3>
+          <span class="text-xs text-slate-400" id="tapDetailsHint">Tap any card for details</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" id="assetGrid">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AI NEWS FEED -->
+    <section id="tab-news" class="hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button onclick="filterNews('ALL')" class="filter-chip active-chip px-3.5 py-1.5 rounded-full text-xs font-semibold border border-blue-500 bg-blue-600 text-white whitespace-nowrap" data-cat="ALL">All Markets</button>
+          <button onclick="filterNews('Indian Stock')" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold border border-border bg-card text-slate-300 whitespace-nowrap" data-cat="Indian Stock">Indian Stock</button>
+          <button onclick="filterNews('Crypto')" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold border border-border bg-card text-slate-300 whitespace-nowrap" data-cat="Crypto">Crypto</button>
+          <button onclick="filterNews('Forex')" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold border border-border bg-card text-slate-300 whitespace-nowrap" data-cat="Forex">Forex</button>
+        </div>
+        <input id="newsSearch" oninput="renderNews()" type="text" placeholder="Search headlines..." class="bg-card border border-border rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 sm:w-64" />
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="newsFeed">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 3: AI ANALYZER -->
+    <section id="tab-analyzer" class="hidden max-w-3xl mx-auto space-y-5">
+      <div class="bg-card border border-border rounded-2xl p-5">
+        <h2 class="text-lg font-bold text-white mb-1" id="analyzerTitle">AI News Impact Analyzer</h2>
+        <p class="text-xs text-slate-400 mb-4" id="analyzerDesc">Paste any Indian Stock, Crypto, or Forex headline below to generate an instant structured impact breakdown in your selected language.</p>
+
+        <textarea id="analyzerInput" rows="3" placeholder="e.g., RBI keeps repo rate unchanged at 6.5%, signals steady growth..." class="w-full bg-[#06090F] border border-border rounded-xl p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"></textarea>
+
+        <div class="flex flex-wrap gap-2 mt-3 mb-4">
+          <button onclick="setSample('NIFTY 50 hits fresh intraday resistance as Reliance and HDFCBANK see strong institutional buying')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">Sample: NIFTY / Reliance</button>
+          <button onclick="setSample('Bitcoin surges past key resistance amid strong spot ETF inflows and improving liquidity')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">Sample: BTC/USD</button>
+          <button onclick="setSample('EUR/USD and GBP/USD steady as traders await US inflation data and central bank guidance')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">Sample: EUR/USD & GBP/USD</button>
+        </div>
+
+        <button onclick="runAnalyzer()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition shadow-lg shadow-blue-600/20" id="analyzeBtn">
+          Analyze Market Impact
+        </button>
+      </div>
+
+      <div id="analyzerResult" class="hidden bg-card border border-border rounded-2xl p-5 space-y-3">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 4: WATCHLIST & ALERTS -->
+    <section id="tab-watchlist" class="hidden max-w-3xl mx-auto space-y-4">
+      <div class="bg-card border border-border rounded-2xl p-5">
+        <h2 class="text-lg font-bold text-white mb-1" id="watchlistTitle">Watchlist & Price Alerts</h2>
+        <p class="text-xs text-slate-400 mb-4" id="watchlistDesc">Toggle alerts for your tracked instruments. Preferences are saved locally in your browser.</p>
+        <div class="divide-y divide-border" id="watchlistContainer">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Disclaimer Footer -->
+    <footer class="mt-8 bg-card/60 border border-border rounded-xl p-3.5 text-[11px] text-slate-400 leading-relaxed">
+      <strong class="text-amber-400" id="discLabel">Disclaimer:</strong>
+      <span id="discText">TradePulse AI provides news summaries and AI-generated sentiment analysis strictly for educational and informational purposes. It is NOT financial, investment, or trading advice. Market prices shown in this prototype are simulated.</span>
+    </footer>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 glass border-t border-border px-2 py-2">
+    <div class="grid grid-cols-4 gap-1 text-center">
+      <button onclick="switchTab('dashboard')" class="m-tab-btn text-blue-400 flex flex-col items-center gap-0.5 py-1" data-tab="dashboard">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0h6"/></svg>
+        <span class="text-[10px] font-semibold" id="mTabDashboard">Markets</span>
+      </button>
+      <button onclick="switchTab('news')" class="m-tab-btn text-slate-400 flex flex-col items-center gap-0.5 py-1" data-tab="news">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10l6 6v8a2 2 0 01-2 2z"/></svg>
+        <span class="text-[10px] font-semibold" id="mTabNews">News</span>
+      </button>
+      <button onclick="switchTab('analyzer')" class="m-tab-btn text-slate-400 flex flex-col items-center gap-0.5 py-1" data-tab="analyzer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <span class="text-[10px] font-semibold" id="mTabAnalyzer">AI Check</span>
+      </button>
+      <button onclick="switchTab('watchlist')" class="m-tab-btn text-slate-400 flex flex-col items-center gap-0.5 py-1" data-tab="watchlist">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+        <span class="text-[10px] font-semibold" id="mTabWatchlist">Alerts</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Asset Detail Modal -->
+  <div id="assetModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeModal(event)">
+    <div class="bg-card border border-border w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4" onclick="event.stopPropagation()">
+      <div class="flex items-start justify-between">
+        <div>
+          <span id="modalCat" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/15 text-blue-400"></span>
+          <h3 id="modalName" class="text-xl font-extrabold text-white mt-1"></h3>
+        </div>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="flex items-baseline gap-3">
+        <span id="modalPrice" class="text-3xl font-extrabold text-white"></span>
+        <span id="modalChange" class="text-sm font-bold"></span>
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div class="bg-[#06090F] border border-border rounded-xl p-3">
+          <div class="text-slate-400 mb-0.5">Support</div>
+          <div id="modalSupport" class="font-bold text-emerald-400"></div>
+        </div>
+        <div class="bg-[#06090F] border border-border rounded-xl p-3">
+          <div class="text-slate-400 mb-0.5">Resistance</div>
+          <div id="modalResistance" class="font-bold text-red-400"></div>
+        </div>
+      </div>
+      <div class="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3 text-xs text-slate-200">
+        <strong class="text-blue-400 block mb-1" id="modalAiLabel">AI Outlook</strong>
+        <span id="modalNote"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentLang = 'en';
+    let currentCat = 'ALL';
+
+    const assets = [
+      { id: 'NIFTY50', name: 'NIFTY 50', cat: 'Indian Stock', price: 24685.40, change: 0.64, decimals: 2, prefix: '₹', support: '24,420', resistance: '24,850', points: [24450, 24510, 24480, 24590, 24640, 24685], en: 'Steady buying in banking and energy heavyweights keeps bias mildly bullish.', hi: 'बैंकिंग और एनर्जी शेयरों में खरीदारी से रुझान हल्का सकारात्मक (Bullish) बना हुआ है।' },
+      { id: 'NIFTY20', name: 'NIFTY 20', cat: 'Indian Stock', price: 11842.15, change: 0.48, decimals: 2, prefix: '₹', support: '11,680', resistance: '11,950', points: [11740, 11790, 11765, 11810, 11825, 11842], en: 'Top blue-chip leaders show healthy consolidation near resistance zones.', hi: 'प्रमुख ब्लू-चिप शेयरों में रेजिस्टेंस के पास मजबूत कंसोलिडेशन दिख रहा है।' },
+      { id: 'RELIANCE', name: 'RELIANCE', cat: 'Indian Stock', price: 2945.80, change: 1.12, decimals: 2, prefix: '₹', support: '2,890', resistance: '2,990', points: [2895, 2905, 2912, 2925, 2938, 2945], en: 'Strong retail and telecom outlook supports institutional accumulation.', hi: 'रिटेल और टेलीकॉम सेक्टर के मजबूत अनुमान से संस्थागत खरीदारी को समर्थन मिल रहा है।' },
+      { id: 'HDFCBANK', name: 'HDFCBANK', cat: 'Indian Stock', price: 1762.35, change: -0.28, decimals: 2, prefix: '₹', support: '1,735', resistance: '1,790', points: [1775, 1770, 1768, 1760, 1765, 1762], en: 'Mild profit booking seen near upper range; watching credit growth updates.', hi: 'ऊपरी स्तरों पर हल्की मुनाफावसूली; क्रेडिट ग्रोथ अपडेट्स पर बाज़ार की नज़र है।' },
+      { id: 'BTCUSD', name: 'BTC/USD', cat: 'Crypto', price: 96420.50, change: 1.85, decimals: 2, prefix: '$', support: '93,800', resistance: '98,500', points: [94200, 94800, 95100, 95900, 96100, 96420], en: 'Sustained institutional inflows continue to support upward volatility.', hi: 'लगातार संस्थागत इनफ्लो से ऊपर की ओर तेज़ चाल को समर्थन मिल रहा है।' },
+      { id: 'ETHUSD', name: 'ETH/USD', cat: 'Crypto', price: 3428.10, change: 1.22, decimals: 2, prefix: '$', support: '3,310', resistance: '3,520', points: [3360, 3380, 3375, 3405, 3418, 3428], en: 'Layer-2 activity and DeFi sentiment remain constructive for short term.', hi: 'लेयर-2 गतिविधि और DeFi सेंटिमेंट से अल्पकालिक रुझान सकारात्मक है।' },
+      { id: 'EURUSD', name: 'EUR/USD', cat: 'Forex', price: 1.0842, change: -0.14, decimals: 4, prefix: '', support: '1.0790', resistance: '1.0895', points: [1.0860, 1.0855, 1.0848, 1.0850, 1.0845, 1.0842], en: 'Range-bound movement ahead of upcoming US and Eurozone macro releases.', hi: 'आगामी अमेरिकी और यूरोज़ोन डेटा से पहले सीमित दायरे में कारोबार हो रहा है।' },
+      { id: 'GBPUSD', name: 'GBP/USD', cat: 'Forex', price: 1.2695, change: 0.09, decimals: 4, prefix: '', support: '1.2640', resistance: '1.2750', points: [1.2670, 1.2678, 1.2682, 1.2689, 1.2690, 1.2695], en: 'Modest support from stable rate differential expectations.', hi: 'स्थिर ब्याज दर अंतर की उम्मीदों से पाउंड को हल्का समर्थन मिल रहा है।' },
+    ];
+
+    const newsItems = [
+      {
+        cat: 'Indian Stock',
+        sentiment: 'Bullish',
+        timeframe: 'Short-term',
+        impact: 78,
+        assets: ['NIFTY 50', 'RELIANCE'],
+        en: {
+          title: 'Heavyweights Drive NIFTY 50 Higher Amid Steady Domestic Flows',
+          summary: 'Continued domestic institutional buying lifted large-cap energy and index leaders during morning trade.',
+          reason: 'Strong liquidity cushions dips and improves near-term market breadth.'
+        },
+        hi: {
+          title: 'घरेलू निवेश से NIFTY 50 और बड़े शेयरों में मज़बूती',
+          summary: 'सुबह के कारोबार में घरेलू संस्थागत खरीदारी से एनर्जी और इंडेक्स लीडर शेयरों को बढ़त मिली।',
+          reason: 'मज़बूत लिक्विडिटी गिरावट को रोकती है और बाज़ार के रुझान को बेहतर बनाती है।'
+        }
+      },
+      {
+        cat: 'Indian Stock',
+        sentiment: 'Neutral',
+        timeframe: 'Short-term',
+        impact: 60,
+        assets: ['HDFCBANK', 'NIFTY 20'],
+        en: {
+          title: 'Private Banks Consolidate as Traders Eye Deposit Growth Trends',
+          summary: 'HDFCBANK traded in a narrow band with balanced buying and mild profit booking near resistance.',
+          reason: 'Margin stability and quarterly credit updates remain key catalysts.'
+        },
+        hi: {
+          title: 'प्राइवेट बैंकों में सीमित दायरे में कारोबार, डिपॉजिट ग्रोथ पर नज़र',
+          summary: 'HDFCBANK में रेजिस्टेंस के पास संतुलित खरीदारी और हल्की मुनाफावसूली देखी गई।',
+          reason: 'मार्जिन स्थिरता और तिमाही क्रेडिट अपडेट आगे की चाल तय करेंगे।'
+        }
+      },
+      {
+        cat: 'Crypto',
+        sentiment: 'High Volatility',
+        timeframe: 'Short-term',
+        impact: 88,
+        assets: ['BTC/USD', 'ETH/USD'],
+        en: {
+          title: 'Bitcoin Holds Firm Near Upper Range as Spot Demand Stays Active',
+          summary: 'BTC/USD and ETH/USD saw elevated trading volume following steady institutional inflows.',
+          reason: 'High leverage near resistance zones can trigger sharp intraday swings.'
+        },
+        hi: {
+          title: 'स्पॉट डिमांड के चलते बिटकॉइन ऊपरी स्तरों पर मज़बूत',
+          summary: 'संस्थागत इनफ्लो के कारण BTC/USD और ETH/USD में ट्रेडिंग वॉल्यूम बढ़ा है।',
+          reason: 'रेजिस्टेंस के पास ज़्यादा लीवरेज से इंट्राडे में तेज़ उतार-चढ़ाव आ सकता है।'
+        }
+      },
+      {
+        cat: 'Forex',
+        sentiment: 'Neutral',
+        timeframe: 'Short-term',
+        impact: 65,
+        assets: ['EUR/USD', 'GBP/USD'],
+        en: {
+          title: 'Major Forex Pairs Stay Cautious Ahead of Global Inflation Readings',
+          summary: 'EUR/USD and GBP/USD moved modestly as currency traders awaited central bank signals.',
+          reason: 'Interest rate expectations directly drive dollar strength and pair volatility.'
+        },
+        hi: {
+          title: 'ग्लोबल महंगाई आंकड़ों से पहले प्रमुख फॉरेक्स जोड़ों में सतर्कता',
+          summary: 'केंद्रीय बैंकों के संकेतों के इंतज़ार में EUR/USD और GBP/USD में हल्की हलचल रही।',
+          reason: 'ब्याज दरों के अनुमान से डॉलर की मज़बूती और करेंसी चाल प्रभावित होती है।'
+        }
+      }
+    ];
+
+    const i18n = {
+      en: {
+        subtitle: 'Institutional Market News & AI Impact',
+        pulseLabel: 'AI Market Pulse',
+        lastUpdated: 'Simulated Live Ticks',
+        pulseHeadline: 'Selective Bullish Momentum in Indian Equities & Crypto',
+        pulseDesc: 'NIFTY 50 and Reliance show steady institutional demand while EUR/USD and GBP/USD remain range-bound ahead of macro commentary.',
+        fgTitle: 'AI Sentiment Index',
+        fgStatus: 'GREED',
+        fgFear: 'Fear', fgNeutral: 'Neutral', fgGreed: 'Greed',
+        instrumentsTitle: 'Live Tracked Instruments (8)',
+        tapDetailsHint: 'Tap any card for details',
+        dTabDashboard: 'Market Command', dTabNews: 'AI News Feed', dTabAnalyzer: 'AI Analyzer', dTabWatchlist: 'Watchlist & Alerts',
+        mTabDashboard: 'Markets', mTabNews: 'News', mTabAnalyzer: 'AI Check', mTabWatchlist: 'Alerts',
+        analyzerTitle: 'AI News Impact Analyzer',
+        analyzerDesc: 'Paste any Indian Stock, Crypto, or Forex headline below to generate an instant structured impact breakdown.',
+        analyzeBtn: 'Analyze Market Impact',
+        watchlistTitle: 'Watchlist & Price Alerts',
+        watchlistDesc: 'Toggle alerts for your tracked instruments. Preferences are saved locally in your browser.',
+        discLabel: 'Disclaimer:',
+        discText: 'TradePulse AI provides news summaries and AI-generated sentiment analysis strictly for educational and informational purposes. It is NOT financial, investment, or trading advice. Market prices shown in this prototype are simulated.',
+        modalAiLabel: 'AI Outlook',
+      },
+      hi: {
+        subtitle: 'इंस्टीट्यूशनल मार्केट न्यूज़ और AI असर विश्लेषण',
+        pulseLabel: 'AI मार्केट पल्स',
+        lastUpdated: 'सिमुलेटेड लाइव प्राइस',
+        pulseHeadline: 'इंडियन स्टॉक्स और क्रिप्टो में चुनिंदा तेज़ी का रुख',
+        pulseDesc: 'NIFTY 50 और Reliance में स्थिर संस्थागत मांग है, जबकि EUR/USD और GBP/USD सीमित दायरे में हैं।',
+        fgTitle: 'AI सेंटिमेंट इंडेक्स',
+        fgStatus: 'ग्रीड (सकारात्मक)',
+        fgFear: 'डर (Fear)', fgNeutral: 'न्यूट्रल', fgGreed: 'तेज़ी (Greed)',
+        instrumentsTitle: 'लाइव ट्रैक किए गए इंस्ट्रूमेंट्स (8)',
+        tapDetailsHint: 'डिटेल्स के लिए कार्ड पर टैप करें',
+        dTabDashboard: 'मार्केट कमांड', dTabNews: 'AI न्यूज़ फीड', dTabAnalyzer: 'AI एनालाइज़र', dTabWatchlist: 'वॉचलिस्ट और अलर्ट',
+        mTabDashboard: 'मार्केट', mTabNews: 'न्यूज़', mTabAnalyzer: 'AI चेक', mTabWatchlist: 'अलर्ट',
+        analyzerTitle: 'AI न्यूज़ इम्पैक्ट एनालाइज़र',
+        analyzerDesc: 'किसी भी इंडियन स्टॉक, क्रिप्टो या फॉरेक्स की खबर नीचे पेस्ट करें और तुरंत उसका असर जानें।',
+        analyzeBtn: 'मार्केट इम्पैक्ट चेक करें',
+        watchlistTitle: 'वॉचलिस्ट और प्राइस अलर्ट',
+        watchlistDesc: 'अपने पसंदीदा इंस्ट्रूमेंट्स के लिए अलर्ट ऑन/ऑफ करें। यह आपके ब्राउज़र में सेव रहता है।',
+        discLabel: 'डिस्क्लेमर:',
+        discText: 'TradePulse AI केवल सूचना और शैक्षिक विश्लेषण के लिए है। यह निवेश या ट्रेडिंग की सलाह (Financial Advice) नहीं है। इसमें दिखाए गए दाम प्रोटोटाइप के लिए सिमुलेटेड हैं।',
+        modalAiLabel: 'AI दृष्टिकोण',
+      }
+    };
+
+    let alerts = JSON.parse(localStorage.getItem('tp_alerts') || '{"NIFTY50":true,"BTCUSD":true,"RELIANCE":true}');
+
+    function setLang(lang) {
+      currentLang = lang;
+      document.getElementById('btnEn').className = lang === 'en' ? 'px-3 py-1 rounded-full text-xs font-bold transition-all bg-blue-600 text-white shadow' : 'px-3 py-1 rounded-full text-xs font-bold transition-all text-slate-400 hover:text-white';
+      document.getElementById('btnHi').className = lang === 'hi' ? 'px-3 py-1 rounded-full text-xs font-bold transition-all bg-blue-600 text-white shadow' : 'px-3 py-1 rounded-full text-xs font-bold transition-all text-slate-400 hover:text-white';
+      const t = i18n[lang];
+      Object.keys(t).forEach(k => {
+        const el = document.getElementById(k === 'subtitle' ? 'subtitleText' : k);
+        if (el) el.textContent = t[k];
+      });
+      renderAssets();
+      renderNews();
+      renderWatchlist();
+    }
+
+    function switchTab(tab) {
+      ['dashboard', 'news', 'analyzer', 'watchlist'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'tab-btn active-tab px-4 py-2 rounded-lg text-sm font-semibold transition bg-blue-600/15 text-blue-400 border border-blue-500/30'
+          : 'tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-400 hover:text-white';
+      });
+      document.querySelectorAll('.m-tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'm-tab-btn text-blue-400 flex flex-col items-center gap-0.5 py-1'
+          : 'm-tab-btn text-slate-400 flex flex-col items-center gap-0.5 py-1';
+      });
+    }
+
+    function makeSparkline(pts, isUp) {
+      const min = Math.min(...pts);
+      const max = Math.max(...pts);
+      const range = max - min || 1;
+      const w = 100, h = 28;
+      const coords = pts.map((p, i) => {
+        const x = (i / (pts.length - 1)) * w;
+        const y = h - ((p - min) / range) * (h - 6) - 3;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      const color = isUp ? '#10B981' : '#EF4444';
+      return `<svg viewBox="0 0 ${w} ${h}" class="w-full h-7 overflow-visible"><polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${coords}"/></svg>`;
+    }
+
+    function renderTicker() {
+      const html = [...assets, ...assets].map(a => {
+        const up = a.change >= 0;
+        return `<div class="flex items-center gap-2 whitespace-nowrap">
+          <span class="font-bold text-slate-200">${a.name}</span>
+          <span class="text-slate-400">${a.prefix}${a.price.toFixed(a.decimals)}</span>
+          <span class="font-semibold ${up ? 'text-emerald-400' : 'text-red-400'}">${up ? '+' : ''}${a.change.toFixed(2)}%</span>
+        </div>`;
+      }).join('');
+      document.getElementById('tickerStrip').innerHTML = html;
+    }
+
+    function renderAssets() {
+      const grid = document.getElementById('assetGrid');
+      grid.innerHTML = assets.map(a => {
+        const up = a.change >= 0;
+        return `
+          <div onclick="openModal('${a.id}')" class="bg-card border border-border hover:border-blue-500/50 rounded-2xl p-4 cursor-pointer transition active:scale-[0.98]">
+            <div class="flex items-start justify-between mb-2">
+              <div>
+                <div class="text-xs text-slate-400 font-medium">${a.cat}</div>
+                <div class="text-base font-extrabold text-white">${a.name}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${up ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}">
+                ${up ? '▲' : '▼'} ${Math.abs(a.change).toFixed(2)}%
+              </span>
+            </div>
+            <div class="text-xl font-extrabold text-white mb-2">${a.prefix}${a.price.toFixed(a.decimals)}</div>
+            ${makeSparkline(a.points, up)}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterNews(cat) {
+      currentCat = cat;
+      document.querySelectorAll('.filter-chip').forEach(c => {
+        const active = c.dataset.cat === cat;
+        c.className = active
+          ? 'filter-chip active-chip px-3.5 py-1.5 rounded-full text-xs font-semibold border border-blue-500 bg-blue-600 text-white whitespace-nowrap'
+          : 'filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold border border-border bg-card text-slate-300 whitespace-nowrap';
+      });
+      renderNews();
+    }
+
+    function renderNews() {
+      const q = (document.getElementById('newsSearch').value || '').toLowerCase();
+      const filtered = newsItems.filter(n => {
+        const matchCat = currentCat === 'ALL' || n.cat === currentCat;
+        const text = (n[currentLang].title + ' ' + n[currentLang].summary + ' ' + n.assets.join(' ')).toLowerCase();
+        return matchCat && text.includes(q);
+      });
+
+      document.getElementById('newsFeed').innerHTML = filtered.map(n => {
+        const c = n[currentLang];
+        const badgeColor = n.sentiment === 'Bullish' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20' :
+                           n.sentiment === 'High Volatility' ? 'bg-amber-500/15 text-amber-400 border-amber-500/20' :
+                           'bg-slate-700/50 text-slate-300 border-slate-600';
+        return `
+          <article class="bg-card border border-border rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">${n.cat}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeColor}">${n.sentiment}</span>
+              </div>
+              <h4 class="text-sm sm:text-base font-bold text-white leading-snug mb-1.5">${c.title}</h4>
+              <p class="text-xs text-slate-400 leading-relaxed mb-2.5">${c.summary}</p>
+              <div class="bg-[#06090F] border border-border rounded-xl p-2.5 text-xs text-slate-300">
+                <span class="font-bold text-blue-400">${currentLang === 'hi' ? 'असर का कारण: ' : 'Impact Reason: '}</span>${c.reason}
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <span>${currentLang === 'hi' ? 'इम्पैक्ट स्कोर' : 'AI Impact Score'}</span>
+                <span class="font-bold text-white">${n.impact}/100</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-blue-500 to-emerald-400" style="width:${n.impact}%"></div>
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                ${n.assets.map(a => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300">${a}</span>`).join('')}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('') || `<div class="col-span-2 text-center py-8 text-slate-400 text-sm">No matching news found.</div>`;
+    }
+
+    function setSample(txt) {
+      document.getElementById('analyzerInput').value = txt;
+    }
+
+    function runAnalyzer() {
+      const text = document.getElementById('analyzerInput').value.trim();
+      const box = document.getElementById('analyzerResult');
+      if (!text) return;
+      box.classList.remove('hidden');
+
+      const lower = text.toLowerCase();
+      let sentiment = 'Neutral';
+      let score = 58;
+      if (/(surge|high|buy|inflow|gain|growth|up|bull|strong)/.test(lower)) { sentiment = 'Bullish'; score = 82; }
+      else if (/(drop|fall|sell|crash|bear|cut|down|weak|inflation)/.test(lower)) { sentiment = 'Bearish / Volatile'; score = 74; }
+
+      const detected = assets.filter(a => lower.includes(a.name.toLowerCase().split('/')[0]) || lower.includes(a.id.toLowerCase())).map(a => a.name);
+      const impacted = detected.length ? detected : ['NIFTY 50', 'BTC/USD', 'EUR/USD'];
+
+      const enReason = `Headline indicates ${sentiment.toLowerCase()} short-term pressure. Traders should watch support/resistance levels before reacting.`;
+      const hiReason = `यह खबर अल्पकाल में ${sentiment} संकेत दे रही है। किसी भी निर्णय से पहले प्रमुख सपोर्ट और रेजिस्टेंस स्तर देखें।`;
+
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-400">${currentLang === 'hi' ? 'AI विश्लेषण रिपोर्ट' : 'AI Impact Report'}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/15 text-blue-400">${sentiment}</span>
+        </div>
+        <div class="text-sm text-white font-semibold">"${text}"</div>
+        <div class="text-xs text-slate-300 leading-relaxed bg-[#06090F] border border-border rounded-xl p-3">
+          ${currentLang === 'hi' ? hiReason : enReason}
+        </div>
+        <div class="flex items-center justify-between text-xs pt-1">
+          <span class="text-slate-400">${currentLang === 'hi' ? 'प्रभावित एसेट्स:' : 'Affected Assets:'} <strong class="text-white">${impacted.join(', ')}</strong></span>
+          <span class="text-emerald-400 font-bold">${score}/100</span>
+        </div>
+      `;
+    }
+
+    function toggleAlert(id) {
+      alerts[id] = !alerts[id];
+      localStorage.setItem('tp_alerts', JSON.stringify(alerts));
+      renderWatchlist();
+    }
+
+    function renderWatchlist() {
+      document.getElementById('watchlistContainer').innerHTML = assets.map(a => {
+        const on = !!alerts[a.id];
+        return `
+          <div class="py-3 flex items-center justify-between">
+            <div>
+              <div class="text-sm font-bold text-white">${a.name}</div>
+              <div class="text-xs text-slate-400">${a.cat} • ${a.prefix}${a.price.toFixed(a.decimals)}</div>
+            </div>
+            <button onclick="toggleAlert('${a.id}')" class="w-11 h-6 rounded-full transition-colors p-0.5 ${on ? 'bg-blue-600' : 'bg-slate-700'}">
+              <div class="w-5 h-5 rounded-full bg-white transition-transform ${on ? 'translate-x-5' : 'translate-x-0'}"></div>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openModal(id) {
+      const a = assets.find(x => x.id === id);
+      if (!a) return;
+      document.getElementById('modalCat').textContent = a.cat;
+      document.getElementById('modalName').textContent = a.name;
+      document.getElementById('modalPrice').textContent = `${a.prefix}${a.price.toFixed(a.decimals)}`;
+      const up = a.change >= 0;
+      const ch = document.getElementById('modalChange');
+      ch.textContent = `${up ? '+' : ''}${a.change.toFixed(2)}%`;
+      ch.className = `text-sm font-bold ${up ? 'text-emerald-400' : 'text-red-400'}`;
+      document.getElementById('modalSupport').textContent = a.support;
+      document.getElementById('modalResistance').textContent = a.resistance;
+      document.getElementById('modalNote').textContent = a[currentLang];
+      document.getElementById('assetModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('assetModal').classList.add('hidden');
+    }
+
+    // Simulated live ticks
+    setInterval(() => {
+      const idx = Math.floor(Math.random() * assets.length);
+      const a = assets[idx];
+      const delta = (Math.random() - 0.48) * (a.cat === 'Forex' ? 0.0004 : a.price * 0.0012);
+      a.price = Math.max(0.01, a.price + delta);
+      a.change += (Math.random() - 0.48) * 0.08;
+      a.points.push(a.price);
+      if (a.points.length > 6) a.points.shift();
+      renderTicker();
+      renderAssets();
+    }, 3000);
+
+    // Init
+    renderTicker();
+    renderAssets();
+    renderNews();
+    renderWatchlist();
+  </script>
+</body>
+</html>
